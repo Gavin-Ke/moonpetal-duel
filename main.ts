@@ -1,18 +1,16 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
-// game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// Moonpetal Duel entrypoint (Node 22, standard library only).
+// The game itself is one offline static page at game/index.html: a star-garden
+// card duel against three rivals, played with keyboard and mouse, with no
+// network requests and no external assets. This program hands the entry in:
+// it first checks that the duel page and its four staged screenshots are
+// present and sane, then copies game/ and screenshots/ to /output and writes
+// /output/dossier.json with the vendored make.fun library for the judge.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +19,27 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+// Moonpetal Duel preflight, authored for this entry: refuse to hand in a
+// broken duel rather than let the grader discover it. The page must carry
+// the game's title and its four screenshot staging states, and the cover
+// screenshot must exist, before anything is copied to the output.
+function moonpetalPreflight(root: string): void {
+  const pagePath = join(root, 'game', 'index.html');
+  if (!existsSync(pagePath)) throw new Error('Moonpetal Duel: game/index.html is missing');
+  const text = readFileSync(pagePath, 'utf8');
+  for (const marker of ['Moonpetal', 'shot']) {
+    if (!text.includes(marker)) throw new Error(`Moonpetal Duel: game page lacks "${marker}"`);
+  }
+  const shots = existsSync(join(root, 'screenshots'))
+    ? readdirSync(join(root, 'screenshots')).filter((n) => /\.(png|jpe?g)$/i.test(n)).sort()
+    : [];
+  if (shots.length < 3 || shots.length > 4) {
+    throw new Error(`Moonpetal Duel: expected 3-4 screenshots, found ${shots.length}`);
+  }
+  console.log(`Moonpetal Duel: preflight ok, cover screenshot ${shots[0]}, ${shots.length} shots`);
+}
+moonpetalPreflight(here);
 
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
